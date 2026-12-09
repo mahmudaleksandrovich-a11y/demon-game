@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Demon Combat (Anti-Cheat)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #050005;
+            background-image: radial-gradient(circle at 50% 30%, #1a0a10 0%, #050005 100%);
+            color: #ffffff;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .top-stats {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px 20px;
+            gap: 10px;
+        }
+
+        .stat-box {
+            flex: 1;
+            background: #11080b;
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+            border: 1px solid #3a1525;
+        }
+
+        .stat-title { font-size: 11px; color: #aa7a88; margin-bottom: 5px; }
+        .stat-value { font-size: 16px; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 5px; color: #ff3333; }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .score-display {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 48px;
+            font-weight: 900;
+            margin-bottom: 20px;
+            color: #ff4d4d;
+            text-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+        }
+
+        .energy-container {
+            width: 80%;
+            max-width: 300px;
+            margin-bottom: 20px;
+        }
+
+        .energy-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #aa7a88;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .energy-bar-bg {
+            width: 100%;
+            height: 12px;
+            background: #1a0005;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #3a1525;
+        }
+
+        .energy-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ff0000, #800000);
+            border-radius: 10px;
+            transition: width 0.3s;
+            box-shadow: 0 0 10px #ff0000;
+        }
+
+        .play-area {
+            position: relative;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .demon-container {
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 50% 60%, #300000 0%, #000 80%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 0 50px rgba(255, 0, 0, 0.2), inset 0 0 30px rgba(255, 0, 0, 0.1);
+            transition: transform 0.1s;
+            position: relative;
+            border: 2px solid #4d0000;
+        }
+
+        .demon-container:active {
+            transform: scale(0.95);
+        }
+
+        /* Красная вспышка при блокировке */
+        .demon-container.banned {
+            box-shadow: 0 0 100px rgba(255, 0, 0, 0.8), inset 0 0 50px rgba(255, 0, 0, 0.5);
+            border-color: #ff0000;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+
+        .demon-svg {
+            width: 240px;
+            height: 240px;
+            animation: float 3s infinite ease-in-out;
+            filter: drop-shadow(0 0 15px rgba(255, 0, 0, 0.4));
+            pointer-events: none;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .boost {
+            position: absolute;
+            background: #11080b;
+            border: 1px solid #4d0000;
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.2);
+        }
+
+        .boost-left { left: 20px; top: 50%; transform: translateY(-50%); }
+        .boost-right { right: 20px; top: 50%; transform: translateY(-50%); }
+
+        .boost-icon { font-size: 24px; }
+        .boost-limit { font-size: 10px; color: #fff; background: #800000; padding: 2px 6px; border-radius: 4px; }
+
+        .floating-coin {
+            position: absolute;
+            font-size: 28px;
+            font-weight: 900;
+            color: #ff0000;
+            text-shadow: 0 0 10px #ff0000;
+            pointer-events: none;
+            animation: floatUp 0.8s ease-out forwards;
+            z-index: 100;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-120px) scale(1.5); }
+        }
+
+        .shop-menu {
+            position: absolute;
+            bottom: 70px;
+            left: 0;
+            width: 100%;
+            height: 75%;
+            background: #0a0005;
+            border-top-left-radius: 24px;
+            border-top-right-radius: 24px;
+            padding: 20px;
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+            z-index: 20;
+        }
+
+        .shop-menu.open { display: flex; animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            padding-bottom: 20px;
+        }
+
+        .card {
+            background: linear-gradient(145deg, #150000, #2a0005);
+            border-radius: 16px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border: 1px solid #4d0000;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .card.disabled { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+        .card-title { font-size: 14px; font-weight: bold; color: #ff4d4d; }
+        .card-icon { font-size: 40px; text-align: center; margin: 5px 0; }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.6);
+            padding: 8px;
+            border-radius: 10px;
+        }
+
+        .card-profit span { color: #ff0000; font-weight: bold; font-size: 12px; }
+        .card-cost { font-size: 12px; font-weight: bold; color: #ff9999; }
+
+        .bottom-nav {
+            display: flex;
+            background: #050005;
+            border-top: 1px solid #3a1525;
+            z-index: 30;
+            padding: 5px 0;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            background: none;
+            border: none;
+            color: #662233;
+            font-size: 12px;
+            gap: 4px;
+            cursor: pointer;
+        }
+
+        .nav-item.active { color: #ff0000; text-shadow: 0 0 10px red; }
+        .nav-icon { font-size: 24px; }
+
+        /* Окно бана */
+        .ban-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            text-align: center;
+            padding: 20px;
+        }
+        .ban-overlay.show { display: flex; }
+        .ban-title { color: #ff0000; font-size: 32px; font-weight: bold; margin-bottom: 15px; text-shadow: 0 0 20px red; }
+        .ban-text { color: #fff; font-size: 18px; margin-bottom: 20px; }
+        .ban-btn {
+            background: #ff0000; color: white; border: none; padding: 15px 30px;
+            font-size: 18px; font-weight: bold; border-radius: 10px; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-stats">
+        <div class="stat-box">
+            <div class="stat-title">Урон за тап</div>
+            <div class="stat-value"><span id="tapProfitDisplay">+1</span></div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-title">Души в сек</div>
+            <div class="stat-value"><span id="secProfitDisplay">+0</span></div>
+        </div>
+    </div>
+
+    <div class="main-content" id="gameArea">
+        <div class="score-display">
+            <span id="balance">42</span>
+            <span style="font-size: 24px;">💀</span>
+        </div>
+
+        <div class="energy-container">
+            <div class="energy-header">
+                <span>Ярость</span>
+                <span id="energyText">100/100</span>
+            </div>
+            <div class="energy-bar-bg">
+                <div class="energy-bar-fill" id="energyBar"></div>
+            </div>
+        </div>
+
+        <div class="play-area">
+            <div class="boost boost-left">
+                <div class="boost-icon">🩸</div>
+                <div class="boost-limit">x2</div>
+            </div>
+
+            <div class="demon-container" id="tapBtn">
+                <svg class="demon-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                    <ellipse cx="100" cy="180" rx="70" ry="20" fill="#200000" opacity="0.8" filter="blur(5px)"/>
+                    <path d="M 100 40 Q 60 10 30 50 Q 50 60 40 90 Q 70 80 80 100 Z" fill="#110005" stroke="#550000" stroke-width="2"/>
+                    <path d="M 100 40 Q 140 10 170 50 Q 150 60 160 90 Q 130 80 120 100 Z" fill="#110005" stroke="#550000" stroke-width="2"/>
+                    <path d="M 60 110 L 20 140 L 40 160 L 70 130 Z" fill="#1a0005" stroke="#440000"/>
+                    <path d="M 140 110 L 180 140 L 160 160 L 130 130 Z" fill="#1a0005" stroke="#440000"/>
+                    <path d="M 40 160 L 30 180 L 45 170" stroke="#ff0000" stroke-width="2" fill="none"/>
+                    <path d="M 35 165 L 25 185 L 40 175" stroke="#ff0000" stroke-width="2" fill="none"/>
+                    <path d="M 160 160 L 170 180 L 155 170" stroke="#ff0000" stroke-width="2" fill="none"/>
+                    <path d="M 165 165 L 175 185 L 160 175" stroke="#ff0000" stroke-width="2" fill="none"/>
+                    <path d="M 70 90 Q 100 70 130 90 L 120 170 Q 100 180 80 170 Z" fill="#0d0005" stroke="#330000" stroke-width="2"/>
+                    <polygon points="100,110 115,130 100,150 85,130" fill="#2a0005" stroke="#660000"/>
+                    <polygon points="100,40 130,60 120,90 80,90 70,60" fill="#110005" stroke="#440000" stroke-width="2"/>
+                    <path d="M 75 50 L 50 20 L 65 45" fill="#110005" stroke="#660000"/>
+                    <path d="M 125 50 L 150 20 L 135 45" fill="#110005" stroke="#660000"/>
+                    <polygon points="85,70 95,75 90,80" fill="#ff0000" filter="drop-shadow(0 0 5px red)"/>
+                    <polygon points="115,70 105,75 110,80" fill="#ff0000" filter="drop-shadow(0 0 5px red)"/>
+                    <path d="M 90 85 Q 100 95 110 85" stroke="#ff0000" stroke-width="1" fill="none"/>
+                </svg>
+            </div>
+
+            <div class="boost boost-right">
+                <div class="boost-icon">🔥</div>
+                <div class="boost-limit">x2</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="shop-menu" id="shopMenu">
+        <div class="card-grid" id="cardsContainer"></div>
+    </div>
+
+    <div class="bottom-nav">
+        <button class="nav-item active" id="navTap">
+            <span class="nav-icon">👹</span>
+            Тапалка
+        </button>
+        <button class="nav-item" id="navShop">
+            <span class="nav-icon">💀</span>
+            Алтарь
+        </button>
+    </div>
+
+    <!-- Окно блокировки -->
+    <div class="ban-overlay" id="banScreen">
+        <div class="ban-title">🚫 АНТИЧИТ СРАБОТАЛ</div>
+        <div class="ban-text">Обнаружен автокликер! Твой прогресс сброшен. Подожди 10 секунд.</div>
+        <button class="ban-btn" id="banBtn">Исправиться</button>
+    </div>
+
+    <script>
+        // --- БАЗОВЫЕ ПЕРЕМЕННЫЕ ---
+        let balance = 42;
+        let clickPower = 1;
+        let passiveIncome = 0;
+        let maxEnergy = 100;
+        let currentEnergy = 100;
+        let energyRegenRate = 1;
+        
+        const businesses = [
+            { name: "Жертвенный алтарь", cost: 500, profit: 5, count: 0, icon: "🩸" },
+            { name: "Портал в ад", cost: 1500, profit: 15, count: 0, icon: "🔥" },
+            { name: "Легион демонов", cost: 5000, profit: 50, count: 0, icon: "👹" },
+            { name: "Костяной трон", cost: 20000, profit: 200, count: 0, icon: "💀" },
+            { name: "Пожиратель душ", cost: 100000, profit: 1000, count: 0, icon: "🌑" },
+            { name: "Врата Бездны", cost: 500000, profit: 5000, count: 0, icon: "🌋" }
+        ];
+
+        const balanceEl = document.getElementById('balance');
+        const tapProfitDisplay = document.getElementById('tapProfitDisplay');
+        const secProfitDisplay = document.getElementById('secProfitDisplay');
+        const tapBtn = document.getElementById('tapBtn');
+        const gameArea = document.getElementById('gameArea');
+        const shopMenu = document.getElementById('shopMenu');
+        const navTap = document.getElementById('navTap');
+        const navShop = document.getElementById('navShop');
+        const cardsContainer = document.getElementById('cardsContainer');
+        const energyText = document.getElementById('energyText');
+        const energyBar = document.getElementById('energyBar');
+        const banScreen = document.getElementById('banScreen');
+        const banBtn = document.getElementById('banBtn');
+
+        // --- СИСТЕМА АНТИЧИТА ---
+        let clickTimes = []; // Массив для хранения времени кликов
+        let isBanned = false;
+
+        function checkAntiCheat() {
+            if (isBanned) return false;
+
+            const now = Date.now();
+            clickTimes.push(now);
+
+            // Оставляем только клики за последнюю секунду
+            clickTimes = clickTimes.filter(time => now - time < 1000);
+
+            // Если кликов больше 15 за секунду (это физически невозможно пальцем)
+            if (clickTimes.length > 15) {
+                triggerBan();
+                return false;
+            }
+            
+            // Проверка на идеально ровные интервалы (боты кликают с одинаковой задержкой)
+            if (clickTimes.length > 5) {
+                let intervals = [];
+                for (let i = 1; i < clickTimes.length; i++) {
+                    intervals.push(clickTimes[i] - clickTimes[i-1]);
+                }
+                // Если разница между кликами везде меньше 5 миллисекунд (идеальный робот)
+                let isRobot = intervals.every(val => val < 5);
+                if (isRobot) {
+                    triggerBan();
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        function triggerBan() {
+            isBanned = true;
+            balance = 0; // Сбрасываем баланс
+            clickPower = 1;
+            passiveIncome = 0;
+            currentEnergy = 0;
+            energyRegenRate = 0; // Отключаем регенерацию на время бана
+            
+            // Визуальный эффект
+            tapBtn.classList.add('banned');
+            banScreen.classList.add('show');
+            updateUI();
+
+            if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 100]);
+        }
+
+        // Кнопка "Исправиться"
+        banBtn.addEventListener('click', () => {
+            banScreen.classList.remove('show');
+            tapBtn.classList.remove('banned');
+            
+            // Ждем 10 секунд перед разбаном
+            let secondsLeft = 10;
+            banBtn.textContent = `Ждите ${secondsLeft} сек...`;
+            banBtn.disabled = true;
+
+            const timer = setInterval(() => {
+                secondsLeft--;
+                banBtn.textContent = `Ждите ${secondsLeft} сек...`;
+                if (secondsLeft <= 0) {
+                    clearInterval(timer);
+                    isBanned = false;
+                    clickTimes = [];
+                    currentEnergy = 100;
+                    energyRegenRate = 1;
+                    banBtn.textContent = "Исправиться";
+                    banBtn.disabled = false;
+                    updateUI();
+                }
+            }, 1000);
+        });
+
+        // --- ОБНОВЛЕНИЕ UI ---
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+            return Math.floor(num);
+        }
+
+        function updateUI() {
+            balanceEl.textContent = formatNumber(balance);
+            tapProfitDisplay.innerHTML = `+${formatNumber(clickPower)}`;
+            secProfitDisplay.innerHTML = `+${formatNumber(passiveIncome)}`;
+            
+            energyText.textContent = `${Math.floor(currentEnergy)}/${maxEnergy}`;
+            energyBar.style.width = `${(currentEnergy / maxEnergy) * 100}%`;
+
+            cardsContainer.innerHTML = '';
+            businesses.forEach((b, index) => {
+                const card = document.createElement('div');
+                card.className = `card ${balance < b.cost ? 'disabled' : ''}`;
+                card.innerHTML = `
+                    <div class="card-title">${b.name} (Ур. ${b.count})</div>
+                    <div class="card-icon">${b.icon}</div>
+                    <div class="card-footer">
+                        <div class="card-profit"><span>+${formatNumber(b.profit)}</span>/с</div>
+                        <div class="card-cost">💀 ${formatNumber(b.cost)}</div>
+                    </div>
+                `;
+                card.onclick = () => buyBusiness(index);
+                cardsContainer.appendChild(card);
+            });
+        }
+
+        // --- КЛИК ---
+        tapBtn.addEventListener('click', (e) => {
+            if (isBanned) return;
+
+            if (checkAntiCheat()) {
+                if (currentEnergy >= 1) {
+                    balance += clickPower;
+                    currentEnergy -= 1;
+                    
+                    if (navigator.vibrate) navigator.vibrate(20);
+                    
+                    const floatingCoin = document.createElement('div');
+                    floatingCoin.className = 'floating-coin';
+                    floatingCoin.textContent = '+' + clickPower;
+                    
+                    const rect = gameArea.getBoundingClientRect();
+                    floatingCoin.style.left = (e.clientX - rect.left - 20) + 'px';
+                    floatingCoin.style.top = (e.clientY - rect.top - 20) + 'px';
+                    
+                    gameArea.appendChild(floatingCoin);
+                    setTimeout(() => floatingCoin.remove(), 800);
+                    updateUI();
+                }
+            }
+        });
+
+        // --- ПОКУПКА ---
+        function buyBusiness(index) {
+            if (isBanned) return;
+            const b = businesses[index];
+            if (balance >= b.cost) {
+                balance -= b.cost;
+                b.count++;
+                passiveIncome += b.profit;
+                b.cost = Math.floor(b.cost * 1.5);
+                updateUI();
+            }
+        }
+
+        navShop.addEventListener('click', () => {
+            shopMenu.classList.add('open');
+            navShop.classList.add('active');
+            navTap.classList.remove('active');
+        });
+
+        navTap.addEventListener('click', () => {
+            shopMenu.classList.remove('open');
+            navTap.classList.add('active');
+            navShop.classList.remove('active');
+        });
+
+        setInterval(() => {
+            if (isBanned) return;
+            if (passiveIncome > 0) balance += passiveIncome;
+            if (currentEnergy < maxEnergy) {
+                currentEnergy += energyRegenRate;
+                if (currentEnergy > maxEnergy) currentEnergy = maxEnergy;
+            }
+            updateUI();
+        }, 1000);
+
+        updateUI();
+    </script>
+</body>
+</html>
